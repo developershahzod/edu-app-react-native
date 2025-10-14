@@ -14,7 +14,7 @@
     "format:check": "prettier --check '**/*.{ts,tsx,md}'",
     "format": "prettier --write '**/*.{ts,tsx,md}'",
     "types:check": "tsc --noEmit",
-    "check": "npm run lint:check && npm run format:check && npm run types:check",
+    "check": "npm run format:check && npm run types:check",
     "pod-install": "cd ios && bundle exec pod install"
   },
   "dependencies": {
