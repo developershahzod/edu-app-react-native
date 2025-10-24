@@ -63,7 +63,7 @@ export const DegreeInfoScreen = () => {
   
   const degree = degreeQuery?.data;
   const userData = userQuery?.data;
-  const isLoading = degreeQuery.isLoading || userQuery.isLoading;
+  const isLoading = userQuery.isLoading || userQuery.isLoading;
 
   return (
     <ScrollView

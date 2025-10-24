@@ -27,7 +27,7 @@ import RNFS from 'react-native-fs';
 type Props = NativeStackScreenProps<TeachingStackParamList, 'CourseVirtualClassroom'>;
 
 export const CourseVirtualClassroomScreen = ({ route }: Props) => {
-  const { courseId, lectureId, teacherId, file_type } = route.params;
+  const { courseId, lectureId, teacherId, file_type, fileId } = route.params as any;
   const { t } = useTranslation();
   const { token } = useApiContext();
 
@@ -43,9 +43,13 @@ export const CourseVirtualClassroomScreen = ({ route }: Props) => {
   const [pdfSource, setPdfSource] = useState<string | null>(null);
   const [showPdf, setShowPdf] = useState(false);
 
-  const fileUrl = `https://edu-api.qalb.uz/api/v1/lecture-files/download/${lectureId}`;
-  const isPdf = file_type && typeof file_type === 'string' && file_type.toLowerCase().includes('pdf');
-  const localFilePath = `${RNFS.DocumentDirectoryPath}/${lectureId}${file_type}`;
+  const isPdf = String(file_type ?? '').toLowerCase().includes('pdf');
+  const fileUrl = fileId
+    ? `https://edu-api.qalb.uz/api/v1/lecture-files/download-direct/${fileId}?inline=${isPdf ? 'true' : 'false'}`
+    : `https://edu-api.qalb.uz/api/v1/lecture-files/download/${lectureId}`;
+  const localFilePath = isPdf
+    ? `${RNFS.DocumentDirectoryPath}/${lectureId}.pdf`
+    : `${RNFS.DocumentDirectoryPath}/${lectureId}`;
 
   function arrayBufferToBase64(arrayBuffer: ArrayBuffer) {
     let binary = '';
@@ -66,7 +70,7 @@ export const CourseVirtualClassroomScreen = ({ route }: Props) => {
         method: 'GET',
         headers: {
           Authorization: `Bearer ${token}`,
-          accept: 'application/octet-stream',
+          accept: isPdf ? 'application/pdf' : 'application/octet-stream',
         },
       });
 
@@ -78,7 +82,9 @@ export const CourseVirtualClassroomScreen = ({ route }: Props) => {
       const base64 = arrayBufferToBase64(arrayBuffer);
       await RNFS.writeFile(localFilePath, base64, 'base64');
 
-      await FileViewer.open(localFilePath, { showOpenWithDialog: true });
+      if (!isPdf) {
+        await FileViewer.open(localFilePath);
+      }
 
       return localFilePath;
     } catch (error: any) {
@@ -112,8 +118,7 @@ export const CourseVirtualClassroomScreen = ({ route }: Props) => {
       await handlePdfOpen();
     } else {
       try {
-        const path = await handleFileDownload();
-
+        await handleFileDownload();
       } catch (err) {
         console.error('File open error:', err);
       }
@@ -126,23 +131,45 @@ export const CourseVirtualClassroomScreen = ({ route }: Props) => {
 
   if (showPdf && pdfSource) {
     return (
-      <SafeAreaView style={{ flex: 1 }}>
-        {/* Top Download Button */}
-        <View style={{ flexDirection: 'row', padding: 16, backgroundColor: '#f8f9fa' }}>
+      <SafeAreaView style={{ flex: 1, backgroundColor: '#ffffff' }}>
+        <View
+          style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'flex-end',
+            paddingHorizontal: 16,
+            paddingVertical: 12,
+            backgroundColor: '#f8fafc',
+            borderBottomWidth: 1,
+            borderBottomColor: '#e5e7eb',
+          }}
+        >
           <TouchableOpacity
-            onPress={handleFileDownload}
+            onPress={async () => {
+              try {
+                await handleFileDownload();
+                await FileViewer.open(localFilePath);
+              } catch (e) {
+                // errors already alerted in handleFileDownload
+              }
+            }}
             disabled={isDownloading}
             style={{
-              backgroundColor: isDownloading ? '#bbb' : '#03A9F4',
-              paddingVertical: 8,
+              backgroundColor: isDownloading ? '#9ca3af' : '#007AFF',
+              paddingVertical: 10,
               paddingHorizontal: 16,
-              borderRadius: 8,
+              borderRadius: 10,
+              shadowColor: '#007AFF',
+              shadowOffset: { width: 0, height: 2 },
+              shadowOpacity: 0.2,
+              shadowRadius: 4,
+              elevation: 2,
             }}
           >
             {isDownloading ? (
               <ActivityIndicator color="#fff" size="small" />
             ) : (
-              <Text style={{ color: '#fff', fontWeight: '600' }}>{t('Download')}</Text>
+              <Text style={{ color: '#ffffff', fontWeight: '700' }}>{t('Download')}</Text>
             )}
           </TouchableOpacity>
         </View>
@@ -169,21 +196,33 @@ export const CourseVirtualClassroomScreen = ({ route }: Props) => {
     <ScrollView
       contentInsetAdjustmentBehavior="automatic"
       refreshControl={<RefreshControl queries={[virtualClassroomQuery, teacherQuery]} manual />}
-      contentContainerStyle={[GlobalStyles.fillHeight, { flexGrow: 1 }]}
+      contentContainerStyle={[GlobalStyles.fillHeight, { flexGrow: 1, backgroundColor: '#ffffff' }]}
     >
-      <SafeAreaView style={{ justifyContent: 'center', alignItems: 'center', padding: 16 }}>
-        <View style={{ width: '100%', alignItems: 'center' }}>
+      <SafeAreaView style={{ flex: 1 }}>
+        <View
+          style={{
+            width: '100%',
+            alignItems: 'center',
+            paddingHorizontal: 16,
+            paddingTop: 48,
+            paddingBottom: 24,
+          }}
+        >
           <TouchableOpacity
             onPress={handleFileAction}
             disabled={isDownloading}
             style={{
-              backgroundColor: isDownloading ? '#bbb' : '#03A9F4',
-              marginTop: 100,
-              paddingVertical: 14,
-              paddingHorizontal: 30,
+              backgroundColor: isDownloading ? '#9ca3af' : '#007AFF',
+              paddingVertical: 16,
+              paddingHorizontal: 28,
               borderRadius: 12,
               alignItems: 'center',
               justifyContent: 'center',
+              shadowColor: '#007AFF',
+              shadowOffset: { width: 0, height: 2 },
+              shadowOpacity: 0.25,
+              shadowRadius: 6,
+              elevation: 3,
             }}
           >
             {isDownloading ? (
@@ -196,11 +235,8 @@ export const CourseVirtualClassroomScreen = ({ route }: Props) => {
           </TouchableOpacity>
 
           {lecture && (
-            <View style={{ marginTop: 20, alignItems: 'center' }}>
-              <Text style={{ fontSize: 18, fontWeight: '600', marginBottom: 8 }}>{lecture.title}</Text>
-              <Text style={{ fontSize: 14, color: '#666' }}>
-                {t('File type')}: {file_type}
-              </Text>
+            <View style={{ marginTop: 24, alignItems: 'center' }}>
+              <Text style={{ fontSize: 20, fontWeight: '700', marginBottom: 6, color: '#111827' }}>{lecture.title}</Text>
             </View>
           )}
         </View>

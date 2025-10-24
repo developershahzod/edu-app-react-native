@@ -1,10 +1,14 @@
 import { useCallback, useEffect, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { SafeAreaView, ScrollView, View, Image } from 'react-native';
+import { SafeAreaView, ScrollView, View, Image, Linking, Alert } from 'react-native';
 import {
   faAngleDown,
   faSignOut,
   faUser,
+  faShieldAlt,
+  faEnvelope,
+  faPhone,
+  faIdBadge,
 } from '@fortawesome/free-solid-svg-icons';
 
 import { CtaButton } from '@lib/ui/components/CtaButton';
@@ -46,51 +50,111 @@ const UserDetails = ({ student }: UserDetailsProps) => {
   const { spacing, fontSizes, palettes } = useTheme();
 
   const profileImage = student?.profilePicture || student?.smartCardPicture;
+  const displayName = [student?.name, student?.surname].filter(Boolean).join(' ').trim();
+  const studyPrograms = (student as any)?.study_programs_as_student as
+    | { id: string; title: string; program_type?: string | null }[]
+    | undefined;
+  const primaryProgram = studyPrograms?.[0];
+  const username = student?.login;
 
   return (
-    <Section accessible={false} style={{ marginTop: spacing[3] }}>
-      {/* User Profile Image */}
+    <Section accessible={false} style={{ marginTop: spacing[3], paddingHorizontal: spacing[3] }}>
       <View
         style={{
+          backgroundColor: palettes.primary[50],
+          borderRadius: 20,
+          paddingHorizontal: spacing[4],
+          paddingVertical: spacing[4],
           alignItems: 'center',
-          marginBottom: spacing[4],
-          paddingVertical: spacing[3],
+          shadowColor: '#000',
+          shadowOpacity: 0.08,
+          shadowRadius: 12,
+          shadowOffset: { width: 0, height: 4 },
+          elevation: 3,
         }}
       >
-        {profileImage ? (
-          <Image
-            source={{ uri: profileImage }}
+        <View style={{ alignItems: 'center', marginBottom: spacing[3] }}>
+          {profileImage ? (
+            <Image
+              source={{ uri: profileImage }}
+              style={{
+                width: 120,
+                height: 120,
+                borderRadius: 60,
+                backgroundColor: palettes.gray[200],
+              }}
+              accessible
+              accessibilityRole="image"
+              accessibilityLabel={t('profileScreen.profilePicture')}
+            />
+          ) : (
+            <View
+              style={{
+                width: 120,
+                height: 120,
+                borderRadius: 60,
+                backgroundColor: palettes.gray[200],
+                justifyContent: 'center',
+                alignItems: 'center',
+              }}
+              accessible
+              accessibilityRole="image"
+              accessibilityLabel={t('profileScreen.defaultProfilePicture')}
+            >
+              <Icon
+                icon={faUser}
+                size={fontSizes['2xl']}
+                color={palettes.gray[500]}
+              />
+            </View>
+          )}
+        </View>
+
+        <Text
+          variant="heading"
+          style={{
+            fontSize: fontSizes['xl'],
+            fontWeight: '700',
+            color: palettes.primary[700],
+            textAlign: 'center',
+          }}
+        >
+          {displayName || username || t('profileScreen.profileTitle')}
+        </Text>
+
+        {username ? (
+          <Text style={{ marginTop: spacing[1], color: palettes.gray[600] }}>@{username}</Text>
+        ) : null}
+
+        {primaryProgram?.title ? (
+          <Text
             style={{
-              width: 120,
-              height: 120,
-              borderRadius: 60,
-              backgroundColor: palettes.gray[200],
+              marginTop: spacing[2],
+              color: palettes.primary[600],
+              textAlign: 'center',
             }}
-            accessible
-            accessibilityRole="image"
-            accessibilityLabel={t('profileScreen.profilePicture')}
-          />
-        ) : (
+          >
+            {primaryProgram.program_type
+              ? `${primaryProgram.title} • ${primaryProgram.program_type}`
+              : primaryProgram.title}
+          </Text>
+        ) : null}
+
+        {student?.status ? (
           <View
             style={{
-              width: 120,
-              height: 120,
-              borderRadius: 60,
-              backgroundColor: palettes.gray[200],
-              justifyContent: 'center',
-              alignItems: 'center',
+              marginTop: spacing[3],
+              paddingHorizontal: spacing[3],
+              paddingVertical: spacing[1],
+              borderRadius: 999,
+              backgroundColor: palettes.primary[100],
             }}
-            accessible
-            accessibilityRole="image"
-            accessibilityLabel={t('profileScreen.defaultProfilePicture')}
           >
-            <Icon
-              icon={faUser}
-              size={fontSizes['2xl']}
-              color={palettes.gray[500]}
-            />
+            <Text style={{ color: palettes.primary[700], fontWeight: '600' }}>
+              {student.status}
+            </Text>
           </View>
-        )}
+        ) : null}
       </View>
     </Section>
   );
@@ -107,11 +171,14 @@ const HeaderRightDropdown = ({
   const { palettes, spacing } = useTheme();
 
   const username = student?.login || '';
-  const canSwitchCareer = (student?.study_programs_as_student?.length || 0) > 1 && !isOffline;
+  const studyPrograms = (student as any)?.study_programs_as_student as
+    | { id: string; title: string }[]
+    | undefined;
+  const canSwitchCareer = ((studyPrograms?.length || 0) > 1) && !isOffline;
 
   const actions = useMemo<MenuAction[]>(() => {
     if (!canSwitchCareer) return [];
-    return student?.study_programs_as_student?.map((program) => ({
+    return studyPrograms?.map((program) => ({
       id: program.id,
       title: program.title,
       state: undefined,
@@ -151,7 +218,7 @@ const HeaderRightDropdown = ({
 export const ProfileScreen = ({ navigation, route }: Props) => {
   const { t } = useTranslation();
   const { firstRequest } = route.params;
-  const { fontSizes } = useTheme();
+  const { fontSizes, spacing, palettes } = useTheme();
   const { mutate: handleLogout } = useLogout();
 
   const studentQuery = useGetStudent();
@@ -161,7 +228,10 @@ export const ProfileScreen = ({ navigation, route }: Props) => {
   const messages = useGetMessages();
 
   const primaryProgram = useMemo(() => {
-    return student?.study_programs_as_student?.[0] || null;
+    const programs = (student as any)?.study_programs_as_student as
+      | { id: string; title: string; program_type?: string | null }[]
+      | undefined;
+    return programs?.[0] || null;
   }, [student]);
 
   const areMessagesMissing = useCallback(
@@ -202,6 +272,38 @@ export const ProfileScreen = ({ navigation, route }: Props) => {
           )}
         </View>
 
+        <Section accessible={false} style={{ paddingHorizontal: spacing[0] }}>
+          <SectionHeader
+            title={t('profileScreen.contactDetails', { defaultValue: 'Contact details' })}
+          />
+          <OverviewList>
+            {student?.email ? (
+              <ListItem
+                leadingItem={<Icon icon={faEnvelope} size={fontSizes.lg} color={palettes.primary[600]} />}
+                title={student.email}
+                subtitle={t('profileScreen.emailLabel', { defaultValue: 'Email' })}
+                accessibilityLabel={student.email}
+              />
+            ) : null}
+            {student?.phone_number ? (
+              <ListItem
+                leadingItem={<Icon icon={faPhone} size={fontSizes.lg} color={palettes.primary[600]} />}
+                title={student.phone_number}
+                subtitle={t('profileScreen.phoneLabel', { defaultValue: 'Phone' })}
+                accessibilityLabel={student.phone_number}
+              />
+            ) : null}
+            {student?.login ? (
+              <ListItem
+                leadingItem={<Icon icon={faIdBadge} size={fontSizes.lg} color={palettes.primary[600]} />}
+                title={student.login}
+                subtitle={t('profileScreen.usernameLabel', { defaultValue: 'Username' })}
+                accessibilityLabel={student.login}
+              />
+            ) : null}
+          </OverviewList>
+        </Section>
+
         {/* Career Section */}
         <Section accessible={false}>
           <SectionHeader
@@ -216,12 +318,12 @@ export const ProfileScreen = ({ navigation, route }: Props) => {
                 subtitle={primaryProgram ? `${primaryProgram.title} (${primaryProgram.program_type})` : ''}
                 leadingItem={<Icon icon={faUser} size={fontSizes.xl} />}
                 linkTo={{
-                  screen: 'Degree', // or 'ProgramDetails' if that's what your navigator uses
+                  screen: 'Degree',
                   params: {
                     id: primaryProgram?.id,
                     title: primaryProgram?.title,
                     type: primaryProgram?.program_type,
-                    description: primaryProgram?.description,
+                    description: (primaryProgram as any)?.description,
                   },
                 }}
                 accessible
@@ -237,6 +339,30 @@ export const ProfileScreen = ({ navigation, route }: Props) => {
             title={t('common.logout')}
             action={handleLogout}
             icon={faSignOut}
+          />
+
+          {/* Privacy Policy Button */}
+          <CtaButton
+            absolute={false}
+            disabled={false}
+            variant="outlined"
+            title="Privacy Policy"
+            action={() => {
+              const url = 'https://edu.qalb.uz/privacy-policy';
+              Linking.canOpenURL(url)
+                .then((supported) => {
+                  if (supported) {
+                    Linking.openURL(url);
+                  } else {
+                    Alert.alert('Error', 'Cannot open URL: ' + url);
+                  }
+                })
+                .catch((err) => {
+                  console.error('Error opening URL:', err);
+                  Alert.alert('Error', 'Failed to open Privacy Policy');
+                });
+            }}
+            icon={faShieldAlt}
           />
         </Section>
 

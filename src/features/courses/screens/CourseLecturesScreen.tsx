@@ -1,236 +1,248 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import {
-  Animated,
-  Platform,
-  Pressable,
-  SectionList,
-  SectionListData,
-  StyleSheet,
-  View,
-} from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Alert, Text, View, Linking, FlatList } from 'react-native';
+import RNFS from 'react-native-fs';
+import FileViewer from 'react-native-file-viewer';
+import { faFilePdf } from '@fortawesome/free-regular-svg-icons';
+import { useQueries } from '@tanstack/react-query';
 
-import {
-  faChalkboardTeacher,
-  faChevronDown,
-  faChevronUp,
-  faVideo,
-} from '@fortawesome/free-solid-svg-icons';
+import { ActivityIndicator } from '@lib/ui/components/ActivityIndicator';
+import { ListItem } from '@lib/ui/components/ListItem';
 import { Icon } from '@lib/ui/components/Icon';
 import { IndentedDivider } from '@lib/ui/components/IndentedDivider';
-import { ListItem } from '@lib/ui/components/ListItem';
 import { OverviewList } from '@lib/ui/components/OverviewList';
 import { RefreshControl } from '@lib/ui/components/RefreshControl';
-import { SectionHeader } from '@lib/ui/components/SectionHeader';
-import { useTheme } from '@lib/ui/hooks/useTheme';
-import { useFocusEffect } from '@react-navigation/native';
-
 import { BottomBarSpacer } from '../../../core/components/BottomBarSpacer';
-import { TranslucentView } from '../../../core/components/TranslucentView';
-import { useNotifications } from '../../../core/hooks/useNotifications';
-import { useOfflineDisabled } from '../../../core/hooks/useOfflineDisabled';
-import { useSafeAreaSpacing } from '../../../core/hooks/useSafeAreaSpacing';
+
+import { useApiContext } from '../../../core/contexts/ApiContext';
 import { useGetCourseLectures } from '../../../core/queries/courseHooks';
-import { useGetPerson } from '../../../core/queries/peopleHooks';
-import { formatDate } from '../../../utils/dates';
 import { useCourseContext } from '../contexts/CourseContext';
-import {
-  CourseLecture,
-  CourseLectureSection,
-} from '../types/CourseLectureSections';
-import { isRecordedVC, isVideoLecture } from '../utils/lectures';
-import { faFilePdf } from '@fortawesome/free-regular-svg-icons';
+import { useNavigation } from '@react-navigation/native';
+
+const isPreviewable = (mime?: string | null) => {
+  if (!mime) return false;
+  const m = mime.toLowerCase();
+  return m.includes('pdf');
+};
 
 export const CourseLecturesScreen = () => {
   const { t } = useTranslation();
-  const safeAreaInsets = useSafeAreaInsets();
   const courseId = useCourseContext();
-  const { spacing, colors } = useTheme();
-  const scrollPosition = useRef(new Animated.Value(0));
-  const courseLecturesQuery = useGetCourseLectures(courseId);
-  const { clearNotificationScope } = useNotifications();
-  const [lectures, setLectures] = useState<CourseLectureSection[]>([]);
-  const sectionListRef =
-    useRef<SectionList<CourseLecture, CourseLectureSection>>(null);
-  const isCacheMissing = useOfflineDisabled(
-    () => courseLecturesQuery.data === undefined,
-  );
+  const { token } = useApiContext();
+  const navigation = useNavigation<any>();
 
-  useFocusEffect(
-    useCallback(() => {
-      clearNotificationScope([
-        'teaching',
-        'courses',
-        courseId.toString(),
-        'lectures',
-      ]);
-      // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, []),
-  );
+  // Загружаем лекции
+  const lecturesQuery = useGetCourseLectures(courseId);
+  const lectureData = Array.isArray(lecturesQuery.data) ? lecturesQuery.data : [];
 
-  useEffect(() => {
-    if (!courseLecturesQuery.data) return;
+  // Собираем все lectureId
+  const allLectureIds = useMemo(() => {
+    const ids: string[] = [];
+    lectureData.forEach((section: any) => {
+      //Alert.alert(JSON.stringify(section?.courseId));
+        ids.push(section.id);
+    });
+    return ids;
+  }, [lectureData]);
 
-    const nextLectures = [...courseLecturesQuery.data];
-    setLectures(prev => {
-      const isFirstRender = !prev.length;
-      return nextLectures.map((section, index) => {
-        if (isFirstRender) {
-          if (index === 0) {
-            return { ...section, isExpanded: true };
+  // Получаем файлы для каждой лекции
+  const fileQueries = useQueries({
+    queries:
+      allLectureIds.length === 0
+        ? []
+        : allLectureIds.map((lectureId) => ({
+            queryKey: ['lecture-files-flat', lectureId],
+            queryFn: async () => {
+              const url = `https://edu-api.qalb.uz/api/v1/lecture-files/${lectureId}/files/flat`;
+              const res = await fetch(url, {
+                headers: { Authorization: `Bearer ${token}` },
+              });
+              if (!res.ok) {
+                throw new Error(`Failed to fetch files for lecture ${lectureId}`);
+              }
+              const payload = await res.json();
+              let list: any[] = [];
+              if (Array.isArray(payload)) {
+                list = payload;
+              } else if (Array.isArray(payload?.files)) {
+                list = payload.files;
+              } else if (Array.isArray(payload?.data)) {
+                list = payload.data;
+              } else if (Array.isArray(payload?.items)) {
+                list = payload.items;
+              } else if (Array.isArray(payload?.list)) {
+                list = payload.list;
+              } else if (Array.isArray(payload?.result?.files)) {
+                list = payload.result.files;
+              } else if (Array.isArray(payload?.result?.data)) {
+                list = payload.result.data;
+              } else if (payload?.file && typeof payload.file === 'object') {
+                list = [payload.file];
+              } else if (payload?.item && typeof payload.item === 'object') {
+                list = [payload.item];
+              } else if (payload && typeof payload === 'object') {
+                // Fallback: if payload itself looks like a file object
+                const keys = Object.keys(payload);
+                if (keys.some((k) => ['filename', 'original_filename', 'name', 'mime', 'mime_type', 'size'].includes(k))) {
+                  list = [payload];
+                }
+              }
+              return Array.isArray(list) ? list : [];
+            },
+            enabled: !!token && !!lectureId,
+            staleTime: 0,
+            cacheTime: 0,
+            retry: false,
+          })),
+  });
+
+  // Объединяем все файлы
+  const allFiles = useMemo(() => {
+    const combined: any[] = [];
+    fileQueries.forEach((query, idx) => {
+      const list = query.data;
+      if (!Array.isArray(list)) return;
+      const lectureId = allLectureIds[idx];
+      const normalized = list.map((file: any, i: number) => {
+        const id =
+          file?.id ||
+          file?.file_id ||
+          file?.fileId ||
+          file?._id ||
+          file?.uuid ||
+          file?.key ||
+          `${file?.original_filename || file?.filename || file?.name || 'file'}-${file?.size || ''}-${i}`;
+        return { id, lectureId, ...file };
+      });
+      combined.push(...normalized);
+    });
+    return combined;
+  }, [fileQueries, allLectureIds]);
+
+  const isLoadingAny = fileQueries.some((q) => q.isLoading);
+
+  // Скачивание и открытие файла
+  const downloadAndOpen = useCallback(
+    async (fileId: string, filename: string, mime?: string | null, preview = false) => {
+      try {
+        const url = `https://edu-api.qalb.uz/api/v1/lecture-files/download-direct/${fileId}?inline=${preview ? 'true' : 'false'}`;
+
+        const safeName = sanitizeFileName(filename || `file-${fileId}`);
+        const ext = guessExtensionFromName(safeName) || '';
+        const filePath = `${RNFS.DocumentDirectoryPath}/${safeName}${
+          ext ? (safeName.endsWith(ext) ? '' : '.' + ext) : ''
+        }`;
+
+        const result = await RNFS.downloadFile({
+          fromUrl: url,
+          toFile: filePath,
+          headers: { Authorization: `Bearer ${token}`, Accept: '*/*' },
+        }).promise;
+
+        if (result.statusCode && result.statusCode >= 400) {
+          throw new Error(`Download failed (HTTP ${result.statusCode})`);
+        }
+
+        const fileExists = await RNFS.exists(filePath);
+        if (!fileExists) throw new Error('File not found after download');
+
+        const fileInfo = await RNFS.stat(filePath);
+        if (fileInfo.size === 0) throw new Error('File is empty (0 bytes)');
+
+        try {
+          await FileViewer.open(filePath);
+        } catch (viewerError: any) {
+          if (
+            viewerError?.message?.toLowerCase().includes('unsupported') ||
+            viewerError?.message?.toLowerCase().includes('no app')
+          ) {
+            const browserUrl = `https://edu-api.qalb.uz/api/v1/lecture-files/download-direct/${fileId}?inline=${preview ? 'true' : 'false'}`;
+            Alert.alert(
+              t('Unsupported File Type'),
+              `${t('Cannot open this file type. You can try opening it in your browser.')}`,
+              [
+                {
+                  text: t('Open in Browser'),
+                  onPress: async () => {
+                    const supported = await Linking.canOpenURL(browserUrl);
+                    if (supported) await Linking.openURL(browserUrl);
+                  },
+                },
+                { text: t('OK'), style: 'cancel' },
+              ]
+            );
+          
+          return;
           }
-        } else if (prev?.[index]?.isExpanded) {
-          return { ...section, isExpanded: true };
+          throw viewerError;
         }
+      } catch (e: any) {
+        Alert.alert(t('Download Error'), e?.message || t('Unknown error occurred.'));
+      } finally {
+      }
+    },
+    [token, t]
+  );
 
-        return { ...section, isExpanded: false, data: [] };
-      });
-    });
-  }, [courseLecturesQuery.isLoading, courseLecturesQuery.data]);
-
-  const toggleSection = (sectionTitle: string) => {
-    setLectures(oldS => {
-      return oldS.map((section, index) => {
-        let isExpanded = false;
-        let data: unknown = [];
-        if (section.title === sectionTitle) {
-          isExpanded = !section.isExpanded;
-        }
-
-        if (isExpanded && !section.data.length) {
-          data = courseLecturesQuery.data?.[index].data ?? [];
-        }
-
-        return {
-          ...section,
-          isExpanded,
-          data,
-        } as CourseLectureSection;
-      });
-    });
-  };
 
   return (
-    <SectionList
-      ref={sectionListRef}
+    <FlatList
       contentInsetAdjustmentBehavior="automatic"
-      sections={lectures}
-      refreshControl={<RefreshControl queries={[courseLecturesQuery]} />}
-      stickySectionHeadersEnabled={true}
-      ListEmptyComponent={() => {
-        if (!courseLecturesQuery.isLoading) {
-          return (
-            <OverviewList emptyStateText={t('courseLecturesTab.emptyState')} />
-          );
-        } else if (isCacheMissing) {
-          return <OverviewList emptyStateText={t('common.cacheMiss')} />;
-        }
-        return null;
-      }}
-      onScroll={Animated.event(
-        [{ nativeEvent: { contentOffset: { y: scrollPosition.current } } }],
-        { useNativeDriver: false },
-      )}
-      ItemSeparatorComponent={Platform.select({
-        ios: () => (
-          <IndentedDivider
-            indent={safeAreaInsets.left + 56}
-            style={{ marginRight: safeAreaInsets.right }}
-          />
-        ),
-      })}
-      renderSectionHeader={({ section: { title, isExpanded } }) => (
-        <Pressable
-          onPress={() => toggleSection(title)}
-          accessibilityLabel={`${title}. ${t(
-            `common.openedStatus.${isExpanded}`,
-          )}. ${t(`common.openedStatusAction.${isExpanded}`)}`}
-        >
-          <View
-            style={{
-              paddingLeft: safeAreaInsets.left,
-              paddingRight: safeAreaInsets.right,
-              paddingVertical: spacing[3],
-              borderBottomWidth: StyleSheet.hairlineWidth,
-              borderColor: colors.divider,
-              borderTopWidth: StyleSheet.hairlineWidth,
-            }}
-          >
-            <TranslucentView />
-            <SectionHeader
-              title={title}
-              separator={false}
-              trailingItem={
-                <Icon
-                  icon={isExpanded ? faChevronUp : faChevronDown}
-                  color={colors.secondaryText}
-                />
-              }
-            />
-          </View>
-        </Pressable>
-      )}
-      renderItem={({ section, item: lecture }) => {
+      initialNumToRender={15}
+      refreshControl={<RefreshControl queries={fileQueries} manual />}
+      data={allFiles}
+      keyExtractor={(item, index) => String(item.id || index)}
+      renderItem={({ item: f, index }) => {
+        const displayName = f.original_filename || f.filename || f.name || `File ${index + 1}`;
         return (
-          <CourseLectureListItem
-            courseId={section.courseId}
-            section={section}
-            lecture={lecture}
+          <ListItem
+            leadingItem={<Icon icon={faFilePdf} />}
+            title={displayName}
+            onPress={() => {
+              if (!f.id) {
+                Alert.alert(t('Error'), t('Cannot download this file because its ID is missing.'));
+                return;
+              }
+              // If PDF -> navigate to CourseVirtualClassroom, else download
+              if (isPreviewable(f.mime_type)) {
+                const parentNav = navigation.getParent?.();
+                const params = {
+                  courseId,
+                  lectureId: f.lectureId,
+                  fileId: f.id,
+                  teacherId: 0,
+                  file_type: f.mime_type || 'application/pdf',
+                };
+                if (parentNav) parentNav.navigate('CourseVirtualClassroom', params);
+                else navigation.navigate('CourseVirtualClassroom' as never, params as never);
+              } else {
+                downloadAndOpen(f.id, displayName, f.mime_type, false);
+              }
+            }}
           />
         );
       }}
+      ItemSeparatorComponent={() => <IndentedDivider indent={16} />}
+      ListEmptyComponent={() => (
+        lecturesQuery.isLoading || isLoadingAny ? (
+          <View style={{ padding: 16, alignItems: 'center' }}>
+            <ActivityIndicator size="large" />
+            <Text style={{ color: '#6b7280', marginTop: 8 }}>{t('Loading files...')}</Text>
+          </View>
+        ) : (
+          <OverviewList emptyStateText={t('No files found')} />
+        )
+      )}
       ListFooterComponent={<BottomBarSpacer />}
     />
   );
 };
 
-type CourseLectureListItemProps = {
-  courseId: number;
-  section: SectionListData<CourseLecture, CourseLectureSection>;
-  lecture: CourseLecture;
-};
+function sanitizeFileName(name: string) {
+  return name.replace(/[^a-z0-9_\-\.]+/gi, '_');
+}
 
-export const CourseLectureListItem = ({
-  courseId,
-  section,
-  lecture,
-}: CourseLectureListItemProps) => {
-  const isDisabled = useOfflineDisabled();
-  const { data: teacher } = useGetPerson(lecture.teacherId);
-  const { marginHorizontal } = useSafeAreaSpacing();
-  const { fontSizes } = useTheme();
-  const { t } = useTranslation();
-
-  let duration = null;
- 
-
-  return (
-    lecture.file_type !== 'folder' ?
-    <ListItem
-      title={lecture.filename}
-    
-    
-      leadingItem={
-        <Icon
-          icon={faFilePdf}
-          size={fontSizes['2xl']}
-        />
-      }
-      linkTo={{
-        screen:
-          section.type === 'VideoLecture'
-            ? 'CourseVideolecture'
-            : 'CourseVirtualClassroom',
-        params: {
-          courseId,
-          lectureId: lecture.id,
-          teacherId: lecture.teacherId,
-          file_type: lecture.file_type,
-        },
-      }}
-      containerStyle={marginHorizontal}
-      disabled={isDisabled}
-    /> : null
-  );
-};
+function guessExtensionFromName(name: string) {
+  const m = name.match(/\.([a-z0-9]+)$/i);
+  return m ? m[1] : '';
+}

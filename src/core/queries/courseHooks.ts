@@ -42,6 +42,155 @@ export const useCoursesClient = (): CoursesApi => {
 };
 
 /**
+ * Create a post in a forum thread
+ */
+export const useCreateForumPost = (threadId: string) => {
+  const client = useQueryClient();
+  const { token } = useApiContext();
+
+  return useMutation({
+    mutationFn: async (dto: { content: string }) => {
+      if (!threadId) throw new Error('Missing threadId');
+      if (!dto?.content || !dto.content.trim()) throw new Error('Content is required');
+      const res = await fetch(
+        `https://edu-api.qalb.uz/api/v1/forum-threads/${threadId}/posts`,
+        {
+          method: 'POST',
+          headers: {
+            Accept: 'application/json',
+            'Content-Type': 'application/json',
+            Authorization: 'Bearer ' + token,
+          },
+          body: JSON.stringify({ content: dto.content.trim() }),
+        },
+      );
+
+      if (!res.ok) {
+        const text = await res.text().catch(() => '');
+        throw new Error(`Failed to create post: ${res.status} ${text}`);
+      }
+      return res.json().catch(() => ({}));
+    },
+    onSuccess: () => {
+      return client.invalidateQueries({ queryKey: ['forum-thread', threadId] });
+    },
+  });
+};
+
+/**
+ * Forum thread detail (with posts)
+ */
+export const useGetForumThread = (threadId: string) => {
+  const { token } = useApiContext();
+
+  return useQuery({
+    queryKey: ['forum-thread', threadId],
+    queryFn: async () => {
+      const res = await fetch(
+        `https://edu-api.qalb.uz/api/v1/forum-threads/${threadId}`,
+        {
+          headers: {
+            Accept: 'application/json',
+            Authorization: 'Bearer ' + token,
+          },
+        },
+      );
+
+      if (!res.ok) throw new Error('Failed to fetch forum thread');
+
+      const json = await res.json();
+      return json;
+    },
+    enabled: !!threadId,
+  });
+};
+
+/**
+ * Forum Threads for a course
+ */
+export const useGetCourseThreads = (courseId: number | string) => {
+  const { token } = useApiContext();
+
+  return useQuery({
+    queryKey: [COURSE_QUERY_PREFIX, courseId, 'threads'],
+    queryFn: async () => {
+      const res = await fetch(
+        `https://edu-api.qalb.uz/api/v1/courses/${courseId}/threads`,
+        {
+          headers: {
+            Accept: 'application/json',
+            Authorization: 'Bearer ' + token,
+          },
+        },
+      );
+
+      if (!res.ok) throw new Error('Failed to fetch forum threads');
+
+      const json = await res.json();
+
+      return (json ?? []).map((t: any) => ({
+        ...t,
+        id: t.id,
+        title: t.title ?? '',
+        created_at: t.created_at,
+        author: t.author,
+      }));
+    },
+    enabled: !!courseId,
+  });
+};
+
+
+/**
+ * Lecture files (flat list for mobile) - matches FileResponse from OpenAPI
+ */
+export type LectureFlatFile = {
+  id: string;
+  filename: string;
+  original_filename: string;
+  file_size: number;
+  mime_type: string | null;
+  folder_name: string | null;
+  is_folder: boolean;
+  owner_type: string;
+  owner_entity_id: string;
+  access_level?: string;
+  bucket_name: string;
+  object_key: string;
+  checksum: string | null;
+  owner_id: string;
+  version_id: string | null;
+  is_deleted: boolean;
+  deleted_at: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
+export const useGetLectureFilesFlat = (lectureId: string | number) => {
+  const { token } = useApiContext();
+
+  return useQuery<LectureFlatFile[]>({
+    queryKey: ['lecture-files-flat', lectureId],
+    queryFn: async () => {
+      const res = await fetch(
+        `https://edu-api.qalb.uz/api/v1/lecture-files/${lectureId}/files/flat`,
+        {
+          headers: {
+            Accept: 'application/json',
+            Authorization: 'Bearer ' + token,
+          },
+        },
+      );
+
+      if (!res.ok) throw new Error('Failed to fetch lecture files');
+      const json = await res.json();
+      return (json ?? []) as LectureFlatFile[];
+    },
+    enabled: !!lectureId,
+  });
+};
+
+/**
  * Map API course to legacy CourseOverview
  */
 const toCourseOverview = (c: ApiCourse | ApiCourseOverview): CourseOverview => {
@@ -596,7 +745,8 @@ export type CourseLecture =
 export type CourseLectureSection = {
   courseId: number | string;
   title: string;
-  type: 'VirtualClassroom' | 'VideoLecture';
+  type: 'VirtualClassroom' | 'VideoLecture' | 'Lecture';
+  id?: string | number;
   data: CourseLecture[];
   isExpanded?: boolean;
 };
@@ -634,6 +784,7 @@ export const useGetCourseLectures = (courseId: string | number) => {
         courseId: section.course_id,
         title: section.title,
         type: 'Lecture',
+        id: section.id,
         data: section.files,
       }));
     },
