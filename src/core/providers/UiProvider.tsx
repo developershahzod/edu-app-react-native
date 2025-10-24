@@ -5,7 +5,7 @@ import { SystemBars } from 'react-native-edge-to-edge';
 import overrideColorScheme from 'react-native-override-color-scheme';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { ThemeContext } from '@lib/ui/contexts/ThemeContext';
+import { ThemeContext } from '../../../lib/ui/contexts/ThemeContext';
 
 import i18n from 'i18next';
 import { Settings } from 'luxon';

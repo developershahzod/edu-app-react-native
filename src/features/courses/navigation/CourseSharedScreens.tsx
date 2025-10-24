@@ -4,6 +4,7 @@ import { useTheme } from '@lib/ui/hooks/useTheme';
 import { ParamListBase } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 
+import { CourseAssignmentDetailScreen } from '../screens/CourseAssignmentDetailScreen';
 import { CourseAssignmentPdfCreationScreen } from '../screens/CourseAssignmentPdfCreationScreen';
 import { CourseAssignmentUploadConfirmationScreen } from '../screens/CourseAssignmentUploadConfirmationScreen';
 import { CourseAssignmentUploadScreen } from '../screens/CourseAssignmentUploadScreen';
@@ -15,6 +16,7 @@ import { CourseIconPickerScreen } from '../screens/CourseIconPickerScreen';
 import { CoursePreferencesScreen } from '../screens/CoursePreferencesScreen';
 import { CourseVideolectureScreen } from '../screens/CourseVideolectureScreen';
 import { CourseVirtualClassroomScreen } from '../screens/CourseVirtualClassroomScreen';
+import { CourseForumThreadScreen } from '../screens/CourseForumThreadScreen';
 import { NoticeScreen } from '../screens/NoticeScreen';
 import { Assignment } from '../types/Assignment';
 import { CourseNavigator } from './CourseNavigator';
@@ -39,12 +41,14 @@ export interface CourseSharedScreensParamList extends ParamListBase {
     lectureId: number;
     teacherId: number;
   };
+  CourseAssignmentDetail: { courseId: number; assignmentId: string; assignment?: any };
   CourseAssignmentPdfCreation: { courseId: number; firstImageUri: string };
   CourseAssignmentUpload: { courseId: number };
   CourseAssignmentUploadConfirmation: { courseId: number; file: Assignment };
   CourseIconPicker: { courseId: number; uniqueShortcode: string };
   CourseColorPicker: { courseId: number; uniqueShortcode: string };
   CourseHideEvent: { courseId: number; uniqueShortcode: string };
+  CourseForumThread: { courseId: number; threadId: string };
 }
 
 const Stack = createNativeStackNavigator<CourseSharedScreensParamList>();
@@ -116,6 +120,26 @@ export const CourseSharedScreens = () => {
         getId={({ params }: { params: any }) => `${params.courseId}`}
         options={{
           title: t('common.hiddenEvents'),
+          headerLargeTitle: false,
+        }}
+      />
+      <Stack.Screen
+        name="CourseForumThread"
+        component={CourseForumThreadScreen}
+        getId={({ params }: { params: any }) => `${params.threadId}`}
+        options={{
+          headerBackTitle: t('common.course'),
+          headerTitle: 'Thread',
+          headerLargeTitle: false,
+        }}
+      />
+      <Stack.Screen
+        name="CourseAssignmentDetail"
+        component={CourseAssignmentDetailScreen}
+        getId={({ params }: { params: any }) => `${params.assignmentId}`}
+        options={{
+          headerBackTitle: t('common.course'),
+          headerTitle: 'Assignment',
           headerLargeTitle: false,
         }}
       />

@@ -1,4 +1,4 @@
-import { PropsWithChildren, useMemo } from 'react';
+import { PropsWithChildren, ReactElement, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Linking, Platform, TouchableHighlightProps } from 'react-native';
 import ContextMenu from 'react-native-context-menu-view';
@@ -7,16 +7,28 @@ import { faEllipsisVertical } from '@fortawesome/free-solid-svg-icons';
 import { FileListItem } from '@lib/ui/components/FileListItem';
 import { IconButton } from '@lib/ui/components/IconButton';
 import { useTheme } from '@lib/ui/hooks/useTheme';
-import { CourseAssignment } from '../../lib/api-client';
 
 import { IS_ANDROID } from '~/core/constants';
 
 import { formatDateTime } from '../../../utils/dates';
 import { formatFileSize } from '../../../utils/files';
 
+// Local type matching what UI needs from assignments list
+interface CourseAssignment {
+  id: string;
+  title: string;
+  description?: string;
+  mimeType?: string;
+  sizeInKiloBytes?: number;
+  uploadedAt?: Date | string;
+  url: string;
+  deletedAt?: Date | string;
+}
+
 interface Props {
   item: CourseAssignment;
   accessibilityListLabel?: string;
+  trailingItem?: ReactElement;
 }
 
 const Menu = ({ children }: PropsWithChildren) => {
@@ -50,12 +62,13 @@ const Menu = ({ children }: PropsWithChildren) => {
 export const CourseAssignmentListItem = ({
   item,
   accessibilityListLabel,
+  trailingItem,
   ...rest
 }: Omit<TouchableHighlightProps, 'onPress'> & Props) => {
   const { colors, spacing, fontSizes } = useTheme();
-  const subTitle = `${formatFileSize(item.sizeInKiloBytes)} - ${formatDateTime(
-    item.uploadedAt,
-  )}`;
+  const sizeKb = typeof item.sizeInKiloBytes === 'number' ? item.sizeInKiloBytes : 0;
+  const uploadedAtDate = item.uploadedAt ? new Date(item.uploadedAt) : new Date(0);
+  const subTitle = `${formatFileSize(sizeKb)} - ${formatDateTime(uploadedAtDate)}`;
   const listItem = useMemo(
     () => (
       <FileListItem
@@ -70,7 +83,8 @@ export const CourseAssignmentListItem = ({
         accessibilityLabel={`${accessibilityListLabel}. ${item.description}, ${subTitle}`}
         mimeType={item.mimeType}
         trailingItem={
-          item.deletedAt == null
+          trailingItem ??
+          (item.deletedAt == null
             ? Platform.select({
                 android: (
                   <Menu>
@@ -89,7 +103,7 @@ export const CourseAssignmentListItem = ({
                   </Menu>
                 ),
               })
-            : undefined
+            : undefined)
         }
         {...rest}
       />

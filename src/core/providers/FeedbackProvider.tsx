@@ -1,7 +1,7 @@
 import { PropsWithChildren, useState } from 'react';
 
-import { Snackbar } from '@lib/ui/components/Snackbar';
-import { Feedback } from '@lib/ui/types/Feedback';
+import { Snackbar } from '../../../lib/ui/components/Snackbar';
+import { Feedback } from '../../../lib/ui/types/Feedback';
 
 import { FeedbackContext } from '../contexts/FeedbackContext';
 

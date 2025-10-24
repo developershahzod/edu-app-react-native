@@ -22,6 +22,7 @@ import { CourseAssignmentsScreen } from '../screens/CourseAssignmentsScreen';
 import { CourseInfoScreen } from '../screens/CourseInfoScreen';
 import { CourseLecturesScreen } from '../screens/CourseLecturesScreen';
 import { CourseNoticesScreen } from '../screens/CourseNoticesScreen';
+import { CourseForumScreen } from '../screens/CourseForumScreen';
 import { FileNavigator } from './FileNavigator';
 
 type Props = NativeStackScreenProps<TeachingStackParamList, 'Course'>;
@@ -31,6 +32,7 @@ export interface CourseTabsParamList extends TeachingStackParamList {
   CourseNoticesScreen: undefined;
   CourseLecturesScreen: undefined;
   CourseAssignmentsScreen: undefined;
+  CourseForumScreen: undefined;
 }
 
 const TopTabs = createMaterialTopTabNavigator<CourseTabsParamList>();
@@ -75,7 +77,7 @@ export const CourseNavigator = ({ route, navigation }: Props) => {
             numberOfLines={1}
             ellipsizeMode="tail"
           >
-            {course.name || course.title || course.uniqueShortcode}
+            {course.name || (course as any)?.title || course.uniqueShortcode}
           </Text>
         </Row>
       )
@@ -133,6 +135,13 @@ export const CourseNavigator = ({ route, navigation }: Props) => {
                 ]);
                 return count && count > 0 ? <Text>{count}</Text> : <Text />;
               },
+            }}
+          />
+          <TopTabs.Screen
+            name="CourseForumScreen"
+            component={CourseForumScreen}
+            options={{
+              title: t('Forum'),
             }}
           />
           <TopTabs.Screen

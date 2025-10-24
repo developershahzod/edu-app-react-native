@@ -1,6 +1,6 @@
 import { Platform } from 'react-native';
 
-import { useTheme } from '@lib/ui/hooks/useTheme';
+import { useTheme } from '../../../lib/ui/hooks/useTheme';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 
 import { LoginScreen } from '../screens/LoginScreen';

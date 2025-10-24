@@ -12,7 +12,7 @@ import { useAccessibility } from '../../../core/hooks/useAccessibilty';
 import { useGetCourses } from '../../../core/queries/courseHooks';
 import { CourseOverview } from '../../../core/types/api';
 import { CourseListItem } from '../components/CourseListItem';
-import { useGetCourseNotices } from '../../../core/queries/courseHooks';
+import { useGetCourseNotices, useGetCourseThreads } from '../../../core/queries/courseHooks';
 import { Text, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 
@@ -25,6 +25,7 @@ export const CoursesScreen = () => {
   // Fetch notices for the first course if available
   const firstCourseId = coursesQuery.data?.[0]?.id;
   const noticesQuery = useGetCourseNotices(firstCourseId ?? '');
+  const threadsQuery = useGetCourseThreads(firstCourseId ?? '');
   const navigation = useNavigation();
 
   return (
@@ -33,7 +34,7 @@ export const CoursesScreen = () => {
       contentContainerStyle={{
         paddingVertical: spacing[5],
       }}
-      refreshControl={<RefreshControl queries={[coursesQuery, noticesQuery]} manual />}
+      refreshControl={<RefreshControl queries={[coursesQuery, noticesQuery, threadsQuery]} manual />}
     >
       <SafeAreaView>
         {coursesQuery.data &&
@@ -101,6 +102,28 @@ export const CoursesScreen = () => {
                   ))
                 ) : (
                   <Text>{t('coursesScreen.noNews')}</Text>
+                )}
+              </Section>
+              <Section>
+                <SectionHeader title={t('Forum Threads')} />
+                {threadsQuery.isLoading ? (
+                  <Text>{t('common.loading')}</Text>
+                ) : threadsQuery.isError ? (
+                  <Text>{t('common.error')}</Text>
+                ) : threadsQuery.data && (threadsQuery.data as any[]).length > 0 ? (
+                  (threadsQuery.data as Array<{ id: string; title: string; author?: { name?: string; surname?: string } }>)
+                    .map(thread => (
+                      <View key={thread.id} style={{ marginBottom: spacing[3] }}>
+                        <Text style={{ fontWeight: 'bold' }}>{thread.title}</Text>
+                        {thread.author ? (
+                          <Text numberOfLines={1} style={{ color: '#6b7280' }}>
+                            {(thread.author.name ?? '') + ' ' + (thread.author.surname ?? '')}
+                          </Text>
+                        ) : null}
+                      </View>
+                    ))
+                ) : (
+                  <Text>{t('No threads')}</Text>
                 )}
               </Section>
             </>
