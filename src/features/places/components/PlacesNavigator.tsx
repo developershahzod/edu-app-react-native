@@ -40,8 +40,9 @@ const styles = StyleSheet.create({
     opacity: 0.85,
   },
   title: {
-    fontSize: 28,
-  
+    fontSize: 22,
+    textAlign: 'center',
+
     marginBottom: 8,
   },
   subtitle: {

@@ -11,7 +11,7 @@ import { Alert } from 'react-native';
 import { ResponseError } from '../../lib/api-client';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import NetInfo from '@react-native-community/netinfo';
-import * as Sentry from '@sentry/react-native';
+
 import { createAsyncStoragePersister } from '@tanstack/query-async-storage-persister';
 import {
   QueryCache,

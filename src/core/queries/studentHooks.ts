@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 
 import { ExamGrade, Message, Student, StudentApi, ProvisionalGradeState, AuthApi, userToStudent } from '../../lib/api-client';
 
-import * as Sentry from '@sentry/react-native';
+
 import {
   useMutation,
   useQueries,
@@ -64,13 +64,7 @@ export const useGetStudent = () => {
   });
 
   if (query.data && query.isSuccess) {
-    Sentry.setTag('student_degree_id', query.data.degreeName);
-    Sentry.setTag('student_degree_name', query.data.degreeId);
-    Sentry.setTag('student_status', query.data.status);
-    Sentry.setTag(
-      'student_is_currently_enrolled',
-      query.data.isCurrentlyEnrolled,
-    );
+   
   }
 
   return query;

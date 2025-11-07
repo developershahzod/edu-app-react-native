@@ -73,8 +73,8 @@ export const CourseForumThreadScreen = () => {
 
       {/* Fixed bottom composer with keyboard avoidance */}
       <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-        keyboardVerticalOffset={0}
+        behavior={Platform.OS === 'ios' ? 'padding' : 'padding'}
+        keyboardVerticalOffset={Platform.OS === 'ios' ? 0 : 0}
         style={{ position: 'absolute', left: 0, right: 0, bottom: 84 }}
       >
         <View

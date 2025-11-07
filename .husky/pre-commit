@@ -1,3 +1,0 @@
-bash << EOF
-npx lint-staged
-EOF

@@ -272,7 +272,7 @@ export const ProfileScreen = ({ navigation, route }: Props) => {
           )}
         </View>
 
-        <Section accessible={false} style={{ paddingHorizontal: spacing[0] }}>
+        {/* <Section accessible={false} style={{ paddingHorizontal: spacing[0] }}>
           <SectionHeader
             title={t('profileScreen.contactDetails', { defaultValue: 'Contact details' })}
           />
@@ -302,7 +302,7 @@ export const ProfileScreen = ({ navigation, route }: Props) => {
               />
             ) : null}
           </OverviewList>
-        </Section>
+        </Section> */}
 
         {/* Career Section */}
         <Section accessible={false}>

@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Platform, SafeAreaView, StyleSheet, View } from 'react-native';
-import Video from 'react-native-video';
+
 
 import { ActivityIndicator } from '@lib/ui/components/ActivityIndicator';
 import { Text } from '@lib/ui/components/Text';
@@ -40,18 +40,7 @@ export const OnboardingStep = ({ stepNumber, width }: Props) => {
           </Text>
         </View>
         <View style={styles.videoContainer}>
-          <Video
-            onBuffer={data => {
-              if (data.isBuffering) setIsLoading(true);
-              else setIsLoading(false);
-            }}
-            source={{
-              uri: videoUrl,
-            }}
-            style={[styles.video, styles.loadingVideo]}
-            resizeMode="contain"
-            repeat={true}
-          />
+          
           {isLoading && <ActivityIndicator style={styles.activityIndicator} />}
         </View>
       </View>

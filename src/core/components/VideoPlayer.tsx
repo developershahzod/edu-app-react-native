@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useWindowDimensions } from 'react-native';
-import Video, { ReactVideoProps } from 'react-native-video';
+
 
 import { useNavigation } from '@react-navigation/native';
 
@@ -43,21 +43,6 @@ export const VideoPlayer = ({ currentIndex, index, ...props }: VideoProps) => {
   ); */
 
   return (
-    <Video
-      // onPictureInPictureStatusChanged={onPictureInPictureStatusChanged}
-      // playInBackground={IS_IOS && index === currentIndex}
-      playInBackground={false}
-      ignoreSilentSwitch="ignore"
-      // enterPictureInPictureOnLeave={IS_IOS && index === currentIndex}
-      enterPictureInPictureOnLeave={false}
-      paused={paused}
-      controls={true}
-      style={{
-        width: '100%',
-        minHeight: (width / 16) * 9,
-      }}
-      resizeMode="contain"
-      {...props}
-    />
+    <View></View>
   );
 };

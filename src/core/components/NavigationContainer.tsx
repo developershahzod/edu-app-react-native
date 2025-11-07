@@ -19,7 +19,7 @@ export const NavigationContainer = ({
       ref={navigationRef as any}
       onReady={() => {
         // Register the navigation container with the instrumentation
-        navigationIntegration.registerNavigationContainer(navigationRef);
+        //navigationIntegration.registerNavigationContainer(navigationRef);
       }}
       {...rest}
     >

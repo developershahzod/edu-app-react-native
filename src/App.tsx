@@ -1,7 +1,6 @@
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import Mapbox from '@rnmapbox/maps';
-import * as Sentry from '@sentry/react-native';
 
 import { AppContent } from './core/components/AppContent';
 import { ApiProvider } from './core/providers/ApiProvider';
@@ -10,11 +9,8 @@ import { FeedbackProvider } from './core/providers/FeedbackProvider';
 import { PreferencesProvider } from './core/providers/PreferencesProvider';
 import { SplashProvider } from './core/providers/SplashProvider';
 import { UiProvider } from './core/providers/UiProvider';
-import { initSentry } from './utils/sentry';
 import { extendSuperJSON } from './utils/superjson';
 
-initSentry();
-extendSuperJSON();
 
 Mapbox.setAccessToken(process.env.MAPBOX_TOKEN!);
 

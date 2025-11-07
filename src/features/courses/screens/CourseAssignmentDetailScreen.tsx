@@ -682,7 +682,7 @@ export const CourseAssignmentDetailScreen = ({ route, navigation }: Props) => {
                       {isDownloading ? (
                         <ActivityIndicator size="small" color="#fff" />
                       ) : (
-                        <Text style={{ color: '#fff', fontWeight: '600', fontSize: 12 }}>
+                        <Text style={{ color: '#fff', fontWeight: '600', fontSize: 10 }}>
                           Download
                         </Text>
                       )}
@@ -922,7 +922,7 @@ const styles = StyleSheet.create({
     borderRadius: 20,
   },
   statusPillText: {
-    fontSize: 13,
+    fontSize: 11,
     fontWeight: '700',
     color: '#1a1a1a',
     letterSpacing: 0.5,
